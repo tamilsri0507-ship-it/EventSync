@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Participant Sign Up – {{ app_title }}{% endblock %}
+
+{% block auth_content %}
+<div class="auth-page">
+  <div class="auth-decor-ring ring-one" aria-hidden="true"></div>
+  <div class="auth-decor-ring ring-two" aria-hidden="true"></div>
+
+  <div class="auth-shell">
+    <!-- Left Column: Workshop Visual Showcase -->
+    <aside class="auth-showcase">
+      <img src="{{ url_for('static', filename='images/track-web-dev.jpg') }}" alt="Participant workshop registration" class="auth-showcase-bg">
+      <div class="auth-showcase-overlay"></div>
+      <div class="auth-showcase-content">
+        <div>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+            <div class="brand-mark">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </div>
+            <div>
+              <div style="font-size:17px;font-weight:700;color:#FFFFFF;">EventSync</div>
+              <div style="font-size:12px;color:#D9DDE2;">Participant Portal</div>
+            </div>
+          </div>
+          <h2 style="margin:0 0 10px;font-size:24px;line-height:1.25;color:#FFFFFF;">Join Live Technical Workshops</h2>
+          <p style="margin:0;font-size:13.5px;color:#D9DDE2;">
+            Create your participant account to register for upcoming sessions, download your QR entry pass, and unlock verified certificates.
+          </p>
+        </div>
+
+        <div class="auth-feature-list">
+          <div class="auth-feature-pill">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3v3H7z"/><path d="M14 7h3v3h-3z"/><path d="M7 14h3v3H7z"/></svg>
+            <span>Instant digital pass code &amp; QR badge generation</span>
+          </div>
+          <div class="auth-feature-pill">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span>Downloadable participation certificate after check-in</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Column: White Registration Card -->
+    <section class="auth-card">
+      <div style="margin-bottom:20px;">
+        <span class="badge badge-accent" style="margin-bottom:10px;">Participant Sign Up</span>
+        <h1 style="margin:0 0 6px;font-size:22px;font-weight:700;color:var(--text-primary);">Create Your Account</h1>
+        <p style="margin:0;font-size:13px;color:var(--text-secondary);">{{ app_title }}</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for category, msg in messages %}
+              <div class="alert alert-{{ category if category in ('success','warning','danger','info') else 'info' }}">{{ msg }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.register') }}" class="form-grid" style="grid-template-columns:1fr;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label for="reg_name">Full Name</label>
+          <input type="text" id="reg_name" name="full_name" required placeholder="Alex Rivera">
+        </div>
+        <div class="form-group">
+          <label for="reg_username">Username</label>
+          <input type="text" id="reg_username" name="username" required minlength="3" placeholder="alex.rivera">
+        </div>
+        <div class="form-group">
+          <label for="reg_email">Email</label>
+          <input type="email" id="reg_email" name="email" required placeholder="alex@example.org">
+        </div>
+        <div class="form-group">
+          <label for="reg_org">Organization (Optional)</label>
+          <input type="text" id="reg_org" name="organization" placeholder="University / Company">
+        </div>
+        <div class="form-group">
+          <label for="reg_pw">Password (min 8 chars)</label>
+          <input type="password" id="reg_pw" name="password" required minlength="8">
+        </div>
+        <div class="form-group">
+          <label for="reg_pw2">Confirm Password</label>
+          <input type="password" id="reg_pw2" name="confirm_password" required minlength="8">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Create Account</button>
+      </form>
+
+      <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border-subtle);text-align:center;font-size:13px;color:var(--text-secondary);">
+        Already registered? <a href="{{ url_for('auth.login') }}" style="font-weight:600;">Back to Sign In</a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

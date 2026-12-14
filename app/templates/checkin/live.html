@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Live Check-In – {{ app_title }}{% endblock %}
+{% block page_heading %}Live Check-In Desk{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h2 style="margin:0;font-size:20px;">Verify Participant &amp; Admit</h2>
+    <p class="page-subtitle">QR scanner visual, participant verification panel, and atomic duplicate &amp; capacity enforcement.</p>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="{{ url_for('checkin.live_monitor') }}" class="btn">Open Live Monitor</a>
+  </div>
+</div>
+
+<!-- Live Attendance Status Strip -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Live Attendance Status</span><span class="badge badge-success">REAL-TIME</span></div>
+    <div class="kpi-value" id="kpiCheckedIn">{{ snapshot.stats.total_checked_in }}</div>
+    <div class="kpi-meta">Participants verified so far</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Active Registrations</span></div>
+    <div class="kpi-value" id="kpiTotalParticipants">{{ snapshot.stats.total_participants }}</div>
+    <div class="kpi-meta">Eligible workshop passes</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Seats Remaining</span></div>
+    <div class="kpi-value" id="kpiAvailableSeats">{{ snapshot.stats.available_seats }}</div>
+    <div class="kpi-meta">Occupied: <strong id="kpiCapacityPct">{{ snapshot.stats.capacity_percentage }}%</strong></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Attendance Rate</span></div>
+    <div class="kpi-value" id="kpiAttendancePct">{{ snapshot.stats.attendance_percentage }}%</div>
+    <div class="kpi-meta">Zero double-counting enforced</div>
+  </div>
+</div>
+
+<div class="grid-sidebar-layout">
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    <!-- QR Scanner Visual Interface -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">QR Code Scanning Interface</h3>
+          <div id="qrScannerStatus" style="font-size:12px;color:var(--text-secondary);">Checking camera support — manual code verification always ready.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-primary" id="startCameraBtn">Start Camera</button>
+          <button type="button" class="btn btn-sm" id="stopCameraBtn">Stop</button>
+        </div>
+      </div>
+
+      <div class="qr-scanner-frame" id="qrScannerFrame">
+        <video id="qrVideoPreview" class="scanner-viewport" autoplay playsinline muted></video>
+        <div class="qr-reticle"></div>
+        <div class="qr-scan-beam"></div>
+      </div>
+      <canvas id="qrCanvasBuffer" style="display:none;"></canvas>
+
+      <div style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+        <div style="font-size:12px;color:var(--text-secondary);">Camera unavailable or blocked? Upload a QR pass image or enter code below:</div>
+        <input type="file" id="qrFileInput" accept="image/png,image/jpeg,image/webp" style="max-width:260px;">
+      </div>
+    </div>
+
+    <!-- Participant Verification Panel -->
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Participant Verification Panel</h3>
+        <span class="badge badge-accent">Atomic Transaction</span>
+      </div>
+
+      <form id="liveCheckinForm" class="form-grid">
+        <div class="form-group full">
+          <label for="checkinSessionSelect">Target Workshop Session</label>
+          <select id="checkinSessionSelect" name="session_id">
+            <option value="auto">Auto-Detect Session from Participant Pass</option>
+            {% for s in sessions %}
+            <option value="{{ s.id }}">{{ s.event.title }} — {{ s.title }} ({{ s.checked_in_count }}/{{ s.capacity }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="checkinCodeInput">Participant Pass Code / QR Payload</label>
+          <input type="text" id="checkinCodeInput" name="code" required autofocus placeholder="e.g., ES-2612-ABCDEF" autocomplete="off">
+        </div>
+
+        <div class="form-group">
+          <label for="checkinMethodInput">Verification Method</label>
+          <select id="checkinMethodInput" name="method">
+            <option value="code">Manual Code Verification</option>
+            <option value="qr">QR Scanner</option>
+            <option value="manual">Manual Desk Override</option>
+          </select>
+        </div>
+
+        <div class="form-group full">
+          <label for="checkinNotesInput">Desk Note (Optional)</label>
+          <input type="text" id="checkinNotesInput" name="notes" placeholder="ID verified, front desk lane A...">
+        </div>
+
+        <div class="form-group full">
+          <button type="submit" id="checkinSubmitBtn" class="btn btn-primary" style="width:100%;padding:12px;">Validate &amp; Check In Participant</button>
+        </div>
+      </form>
+
+      <div id="checkinResultBox" style="margin-top:16px;"></div>
+    </div>
+  </div>
+
+  <!-- Right Column: Pending Quick-Select & Recent Verification Activity -->
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Pending Active Passes (Quick Select)</h3>
+        <span class="badge">{{ pending_participants|length }} ready</span>
+      </div>
+      <div class="timeline" style="max-height:270px;overflow-y:auto;">
+        {% for p in pending_participants %}
+        <div class="timeline-item" style="justify-content:space-between;align-items:center;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:600;font-size:13px;">{{ p.full_name }}</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);">{{ p.session.title }}</div>
+          </div>
+          <button type="button" class="btn btn-sm" data-quick-code="{{ p.participant_code }}">{{ p.participant_code }}</button>
+        </div>
+        {% else %}
+        <div style="color:var(--text-secondary);font-size:13px;">All active passes are checked in.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Recent Verification Activity</h3>
+        <span class="badge badge-success">Verified</span>
+      </div>
+      <div class="timeline" id="checkinRecentList">
+        {% for c in recent_checkins %}
+        <div class="timeline-item">
+          <span class="timeline-dot" style="background:var(--color-success);"></span>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <strong>{{ c.participant.full_name }}</strong>
+              <span class="code-chip">{{ c.participant.participant_code }}</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-secondary);">
+              {{ c.session.title }} • via {{ c.method|upper }} • {{ c.checked_in_at.strftime('%H:%M:%S UTC') }}
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div style="color:var(--text-secondary);font-size:13px;">No check-ins recorded yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Duplicate &amp; Validation Warnings</h3>
+        <span class="badge badge-warning">Live Gate</span>
+      </div>
+      <div class="timeline" id="liveRejectionsFeed">
+        {% for r in snapshot.recent_rejections %}
+        <div class="timeline-item">
+          <span class="timeline-dot" style="background:var(--color-warning);"></span>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <strong style="font-size:12px;color:#B45309;">{{ r.action }}</strong>
+              <span style="font-size:11px;color:var(--text-secondary);">{{ r.created_at }}</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-secondary);">{{ r.reason }}</div>
+          </div>
+        </div>
+        {% else %}
+        <div style="color:var(--text-secondary);font-size:13px;">No duplicate or invalid attempts logged.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="{{ url_for('static', filename='js/live_monitor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/checkin.js') }}"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    window.EventSync.startLiveTelemetry({
+      pollIntervalMs: {{ settings.live_poll_interval_ms|int }},
+      staleThresholdMs: {{ settings.stale_threshold_ms|int }},
+      useSse: false
+    });
+  });
+</script>
+{% endblock %}

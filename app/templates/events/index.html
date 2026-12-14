@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% block title %}Event Management – {{ app_title }}{% endblock %}
+{% block page_heading %}Event Management{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h2 style="margin:0;font-size:20px;">Workshop Events</h2>
+    <p class="page-subtitle">Create, update, and monitor workshop event tracks and overall capacity.</p>
+  </div>
+  {% if current_user.is_organizer %}
+  <button type="button" class="btn btn-primary" onclick="window.EventSync.openModal('createEventModal')">+ Create Event</button>
+  {% endif %}
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('events.list_events') }}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+    <div class="form-group" style="flex:1;min-width:220px;">
+      <label for="q">Search Events</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="Title, event code, venue, category...">
+    </div>
+    <div class="form-group" style="width:180px;">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All Statuses</option>
+        {% for st in event_statuses %}
+        <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{{ url_for('events.list_events') }}" class="btn">Reset</a>
+  </form>
+</div>
+
+<!-- Visual Event Cards Showcase -->
+<div class="grid-3" style="margin-bottom:22px;">
+  {% for evt in events %}
+  <article class="event-image-card">
+    <div class="event-card-media">
+      <img src="{{ url_for('static', filename=resolve_event_image(evt)) }}" alt="{{ evt.title }}">
+      <div class="event-card-overlay">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span class="badge badge-accent">{{ evt.category }}</span>
+          <span class="badge {{ 'badge-success' if evt.status == 'active' else 'badge-warning' if evt.status == 'draft' else '' }}">{{ evt.status|upper }}</span>
+        </div>
+        <div class="event-card-overlay-title">{{ evt.title }}</div>
+      </div>
+    </div>
+    <div class="event-card-body">
+      <div class="event-card-meta">
+        <div><strong>Date:</strong> {{ evt.start_date.strftime('%Y-%m-%d %H:%M') }}</div>
+        <div><strong>Venue:</strong> {{ evt.venue }}</div>
+        <div><strong>Capacity:</strong> {{ evt.total_checked_in }} / {{ evt.total_session_capacity }} seats ({{ evt.sessions|length }} sessions)</div>
+      </div>
+      {% set cap_pct = ((evt.total_checked_in / evt.total_session_capacity) * 100)|round(1) if evt.total_session_capacity > 0 else 0 %}
+      <div class="progress-track">
+        <div class="progress-fill {{ 'full' if cap_pct >= 100 else 'healthy' if cap_pct >= 50 else '' }}" style="width:{{ [cap_pct, 100]|min }}%"></div>
+      </div>
+      <div class="event-card-footer">
+        <a href="{{ url_for('events.list_sessions', event_id=evt.id) }}" class="btn btn-sm">Sessions</a>
+        {% if current_user.is_organizer %}
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-sm"
+            onclick="openEditEventModal({{ evt.id }}, {{ evt.title|tojson }}, {{ evt.venue|tojson }}, {{ evt.category|tojson }}, {{ evt.description|tojson }}, {{ evt.capacity }}, {{ evt.status|tojson }}, '{{ evt.start_date.strftime('%Y-%m-%dT%H:%M') }}', '{{ evt.end_date.strftime('%Y-%m-%dT%H:%M') }}')">
+            Edit
+          </button>
+          <form method="POST" action="{{ url_for('events.delete_event', event_id=evt.id) }}" style="margin:0;" onsubmit="return confirm('Delete this event and all its sessions?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+  {% else %}
+  <div class="card" style="grid-column:1 / -1;text-align:center;color:var(--text-secondary);">No events match the current filter.</div>
+  {% endfor %}
+</div>
+
+<!-- Detailed Operations Table -->
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">Event Operations Directory</h3>
+    <span class="badge">{{ events|length }} total</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Event Title &amp; Venue</th>
+          <th>Schedule</th>
+          <th>Sessions</th>
+          <th>Occupancy</th>
+          <th>Status</th>
+          {% if current_user.is_organizer %}<th>Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for evt in events %}
+        <tr>
+          <td><span class="code-chip">{{ evt.event_code }}</span></td>
+          <td>
+            <div style="font-weight:600;">{{ evt.title }}</div>
+            <div style="font-size:12px;color:var(--text-secondary);">{{ evt.venue }} • {{ evt.category }}</div>
+          </td>
+          <td style="font-size:12.5px;color:var(--text-secondary);">
+            {{ evt.start_date.strftime('%Y-%m-%d %H:%M') }}<br>
+            to {{ evt.end_date.strftime('%Y-%m-%d %H:%M') }}
+          </td>
+          <td>
+            <a href="{{ url_for('events.list_sessions', event_id=evt.id) }}" class="badge badge-accent">{{ evt.sessions|length }} sessions</a>
+          </td>
+          <td>
+            <div style="font-size:12.5px;"><strong>{{ evt.total_checked_in }}</strong> / {{ evt.total_session_capacity }} seats</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);">{{ evt.total_registered }} registered ({{ evt.attendance_rate }}%)</div>
+          </td>
+          <td>
+            <span class="badge {{ 'badge-success' if evt.status == 'active' else 'badge-warning' if evt.status == 'draft' else '' }}">{{ evt.status|upper }}</span>
+          </td>
+          {% if current_user.is_organizer %}
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm"
+                onclick="openEditEventModal({{ evt.id }}, {{ evt.title|tojson }}, {{ evt.venue|tojson }}, {{ evt.category|tojson }}, {{ evt.description|tojson }}, {{ evt.capacity }}, {{ evt.status|tojson }}, '{{ evt.start_date.strftime('%Y-%m-%dT%H:%M') }}', '{{ evt.end_date.strftime('%Y-%m-%dT%H:%M') }}')">
+                Edit
+              </button>
+              <form method="POST" action="{{ url_for('events.delete_event', event_id=evt.id) }}" style="margin:0;" onsubmit="return confirm('Delete this event and all its sessions?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align:center;color:var(--text-secondary);padding:24px;">No events match the current filter.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if current_user.is_organizer %}
+<!-- Create Event Modal -->
+<div class="modal-backdrop" id="createEventModal">
+  <div class="modal-panel">
+    <div class="card-header">
+      <h3 class="card-title">Create New Event</h3>
+      <button type="button" class="btn btn-sm" onclick="window.EventSync.closeModal('createEventModal')">Close</button>
+    </div>
+    <form method="POST" action="{{ url_for('events.create_event') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group full">
+        <label>Event Title</label>
+        <input type="text" name="title" required placeholder="e.g., AI &amp; Machine Learning Summit">
+      </div>
+      <div class="form-group">
+        <label>Venue</label>
+        <input type="text" name="venue" required placeholder="Innovation Hall B">
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <input type="text" name="category" value="AI &amp; Machine Learning" list="eventCategories">
+        <datalist id="eventCategories">
+          <option value="AI &amp; Machine Learning">
+          <option value="Web Development">
+          <option value="Data Science">
+          <option value="Workshop">
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label>Start Date &amp; Time</label>
+        <input type="datetime-local" name="start_date" required>
+      </div>
+      <div class="form-group">
+        <label>End Date &amp; Time</label>
+        <input type="datetime-local" name="end_date" required>
+      </div>
+      <div class="form-group">
+        <label>Capacity</label>
+        <input type="number" name="capacity" min="1" value="100" required>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select name="status">
+          {% for st in event_statuses %}
+          <option value="{{ st }}" {% if st == 'active' %}selected{% endif %}>{{ st|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group full">
+        <label>Description</label>
+        <textarea name="description" rows="3" placeholder="Workshop overview..."></textarea>
+      </div>
+      <div class="form-group full" style="flex-direction:row;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn" onclick="window.EventSync.closeModal('createEventModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Event</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Event Modal -->
+<div class="modal-backdrop" id="editEventModal">
+  <div class="modal-panel">
+    <div class="card-header">
+      <h3 class="card-title">Edit Event</h3>
+      <button type="button" class="btn btn-sm" onclick="window.EventSync.closeModal('editEventModal')">Close</button>
+    </div>
+    <form method="POST" id="editEventForm" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group full">
+        <label>Event Title</label>
+        <input type="text" name="title" id="edit_evt_title" required>
+      </div>
+      <div class="form-group">
+        <label>Venue</label>
+        <input type="text" name="venue" id="edit_evt_venue" required>
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <input type="text" name="category" id="edit_evt_category" list="eventCategories">
+      </div>
+      <div class="form-group">
+        <label>Start Date &amp; Time</label>
+        <input type="datetime-local" name="start_date" id="edit_evt_start" required>
+      </div>
+      <div class="form-group">
+        <label>End Date &amp; Time</label>
+        <input type="datetime-local" name="end_date" id="edit_evt_end" required>
+      </div>
+      <div class="form-group">
+        <label>Capacity</label>
+        <input type="number" name="capacity" id="edit_evt_capacity" min="1" required>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select name="status" id="edit_evt_status">
+          {% for st in event_statuses %}
+          <option value="{{ st }}">{{ st|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group full">
+        <label>Description</label>
+        <textarea name="description" id="edit_evt_desc" rows="3"></textarea>
+      </div>
+      <div class="form-group full" style="flex-direction:row;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn" onclick="window.EventSync.closeModal('editEventModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEditEventModal(id, title, venue, category, desc, capacity, status, startStr, endStr) {
+  document.getElementById("editEventForm").action = `/events/${id}/update`;
+  document.getElementById("edit_evt_title").value = title;
+  document.getElementById("edit_evt_venue").value = venue;
+  document.getElementById("edit_evt_category").value = category;
+  document.getElementById("edit_evt_desc").value = desc;
+  document.getElementById("edit_evt_capacity").value = capacity;
+  document.getElementById("edit_evt_status").value = status;
+  document.getElementById("edit_evt_start").value = startStr;
+  document.getElementById("edit_evt_end").value = endStr;
+  window.EventSync.openModal("editEventModal");
+}
+</script>
+{% endblock %}

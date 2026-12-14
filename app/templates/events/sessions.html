@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}Session Management – {{ app_title }}{% endblock %}
+{% block page_heading %}Session Management{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h2 style="margin:0;font-size:20px;">Workshop Sessions</h2>
+    <p class="page-subtitle">Configure session rooms, seat limits, live check-in gates, and speaker schedules.</p>
+  </div>
+  {% if current_user.is_organizer %}
+  <button type="button" class="btn btn-primary" onclick="window.EventSync.openModal('createSessionModal')">+ Add Session</button>
+  {% endif %}
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('events.list_sessions') }}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+    <div class="form-group" style="flex:1;min-width:200px;">
+      <label for="q">Search Sessions</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="Title, code, speaker, room...">
+    </div>
+    <div class="form-group" style="width:220px;">
+      <label for="event_id">Event</label>
+      <select id="event_id" name="event_id">
+        <option value="">All Events</option>
+        {% for evt in events %}
+        <option value="{{ evt.id }}" {% if selected_event_id == evt.id %}selected{% endif %}>{{ evt.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="width:160px;">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All Statuses</option>
+        {% for st in session_statuses %}
+        <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{{ url_for('events.list_sessions') }}" class="btn">Reset</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Session &amp; Event</th>
+          <th>Speaker / Room</th>
+          <th>Capacity Progress</th>
+          <th>Check-In Gate</th>
+          <th>Status</th>
+          {% if current_user.is_organizer %}<th>Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in sessions %}
+        <tr>
+          <td><span class="code-chip">{{ s.session_code }}</span></td>
+          <td>
+            <div style="font-weight:600;">{{ s.title }}</div>
+            <div style="font-size:12px;color:var(--text-secondary);">{{ s.event.title }} • {{ s.start_time.strftime('%Y-%m-%d %H:%M') }}</div>
+          </td>
+          <td>
+            <div>{{ s.speaker or 'TBA' }}</div>
+            <div style="font-size:12px;color:var(--text-secondary);">{{ s.room }}</div>
+          </td>
+          <td style="min-width:190px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+              <span><strong>{{ s.checked_in_count }}</strong> / {{ s.capacity }}</span>
+              <span style="color:var(--text-secondary);">{{ s.available_seats }} left</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill {{ 'full' if s.capacity_percentage >= 100 else 'healthy' if s.capacity_percentage >= 70 else '' }}" style="width:{{ s.capacity_percentage }}%"></div>
+            </div>
+          </td>
+          <td>
+            <span class="badge {{ 'badge-success' if s.allow_checkin else 'badge-warning' }}">
+              {{ 'OPEN' if s.allow_checkin else 'PAUSED' }}
+            </span>
+          </td>
+          <td>
+            <span class="badge {{ 'badge-success' if s.status == 'live' else 'badge-accent' if s.status == 'scheduled' else 'badge-danger' if s.status == 'cancelled' else '' }}">
+              {{ s.status|upper }}
+            </span>
+          </td>
+          {% if current_user.is_organizer %}
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <form method="POST" action="{{ url_for('events.toggle_session_checkin', session_id=s.id) }}" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm">{{ 'Pause' if s.allow_checkin else 'Open' }}</button>
+              </form>
+              <button type="button" class="btn btn-sm"
+                onclick="openEditSessionModal({{ s.id }}, {{ s.title|tojson }}, {{ (s.speaker or '')|tojson }}, {{ s.room|tojson }}, {{ (s.description or '')|tojson }}, {{ s.capacity }}, {{ s.status|tojson }}, {{ 'true' if s.allow_checkin else 'false' }}, '{{ s.start_time.strftime('%Y-%m-%dT%H:%M') }}', '{{ s.end_time.strftime('%Y-%m-%dT%H:%M') }}')">
+                Edit
+              </button>
+              <form method="POST" action="{{ url_for('events.delete_session', session_id=s.id) }}" style="margin:0;" onsubmit="return confirm('Delete this session?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align:center;color:var(--text-secondary);padding:24px;">No sessions found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if current_user.is_organizer %}
+<div class="modal-backdrop" id="createSessionModal">
+  <div class="modal-panel">
+    <div class="card-header">
+      <h3 class="card-title">Create Workshop Session</h3>
+      <button type="button" class="btn btn-sm" onclick="window.EventSync.closeModal('createSessionModal')">Close</button>
+    </div>
+    <form method="POST" action="{{ url_for('events.create_session') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group full">
+        <label>Parent Event</label>
+        <select name="event_id" required>
+          {% for evt in events %}
+          <option value="{{ evt.id }}">{{ evt.title }} ({{ evt.event_code }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group full">
+        <label>Session Title</label>
+        <input type="text" name="title" required placeholder="e.g., High-Concurrency Check-In Lab">
+      </div>
+      <div class="form-group">
+        <label>Speaker</label>
+        <input type="text" name="speaker" placeholder="Dr. Priya Nair">
+      </div>
+      <div class="form-group">
+        <label>Room</label>
+        <input type="text" name="room" value="Main Hall">
+      </div>
+      <div class="form-group">
+        <label>Start Time</label>
+        <input type="datetime-local" name="start_time" required>
+      </div>
+      <div class="form-group">
+        <label>End Time</label>
+        <input type="datetime-local" name="end_time" required>
+      </div>
+      <div class="form-group">
+        <label>Seat Capacity</label>
+        <input type="number" name="capacity" min="1" value="30" required>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select name="status">
+          {% for st in session_statuses %}
+          <option value="{{ st }}" {% if st == 'live' %}selected{% endif %}>{{ st|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group full">
+        <label class="checkbox-row">
+          <input type="checkbox" name="allow_checkin" checked>
+          <span>Allow live check-ins for this session</span>
+        </label>
+      </div>
+      <div class="form-group full">
+        <label>Description</label>
+        <textarea name="description" rows="2"></textarea>
+      </div>
+      <div class="form-group full" style="flex-direction:row;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn" onclick="window.EventSync.closeModal('createSessionModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Session</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editSessionModal">
+  <div class="modal-panel">
+    <div class="card-header">
+      <h3 class="card-title">Edit Workshop Session</h3>
+      <button type="button" class="btn btn-sm" onclick="window.EventSync.closeModal('editSessionModal')">Close</button>
+    </div>
+    <form method="POST" id="editSessionForm" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group full">
+        <label>Session Title</label>
+        <input type="text" name="title" id="edit_ses_title" required>
+      </div>
+      <div class="form-group">
+        <label>Speaker</label>
+        <input type="text" name="speaker" id="edit_ses_speaker">
+      </div>
+      <div class="form-group">
+        <label>Room</label>
+        <input type="text" name="room" id="edit_ses_room">
+      </div>
+      <div class="form-group">
+        <label>Start Time</label>
+        <input type="datetime-local" name="start_time" id="edit_ses_start" required>
+      </div>
+      <div class="form-group">
+        <label>End Time</label>
+        <input type="datetime-local" name="end_time" id="edit_ses_end" required>
+      </div>
+      <div class="form-group">
+        <label>Seat Capacity</label>
+        <input type="number" name="capacity" id="edit_ses_capacity" min="1" required>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select name="status" id="edit_ses_status">
+          {% for st in session_statuses %}
+          <option value="{{ st }}">{{ st|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group full">
+        <label class="checkbox-row">
+          <input type="checkbox" name="allow_checkin" id="edit_ses_allow">
+          <span>Allow live check-ins for this session</span>
+        </label>
+      </div>
+      <div class="form-group full">
+        <label>Description</label>
+        <textarea name="description" id="edit_ses_desc" rows="2"></textarea>
+      </div>
+      <div class="form-group full" style="flex-direction:row;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn" onclick="window.EventSync.closeModal('editSessionModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Session</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEditSessionModal(id, title, speaker, room, desc, capacity, status, allowCheckin, startStr, endStr) {
+  document.getElementById("editSessionForm").action = `/sessions/${id}/update`;
+  document.getElementById("edit_ses_title").value = title;
+  document.getElementById("edit_ses_speaker").value = speaker;
+  document.getElementById("edit_ses_room").value = room;
+  document.getElementById("edit_ses_desc").value = desc;
+  document.getElementById("edit_ses_capacity").value = capacity;
+  document.getElementById("edit_ses_status").value = status;
+  document.getElementById("edit_ses_allow").checked = allowCheckin;
+  document.getElementById("edit_ses_start").value = startStr;
+  document.getElementById("edit_ses_end").value = endStr;
+  window.EventSync.openModal("editSessionModal");
+}
+</script>
+{% endblock %}

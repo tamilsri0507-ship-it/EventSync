@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}Settings – {{ app_title }}{% endblock %}
+{% block page_heading %}Settings &amp; Access Control{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h2 style="margin:0;font-size:20px;">Account &amp; Workspace Configuration</h2>
+    <p class="page-subtitle">Manage your profile credentials, live sync thresholds, and team role assignments.</p>
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:20px;">
+  <!-- Profile & Password Settings -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">My Profile &amp; Security</h3>
+      <span class="badge badge-accent">{{ current_user.role_label }}</span>
+    </div>
+    <form method="POST" action="{{ url_for('main.settings') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="section" value="profile">
+
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" value="{{ current_user.username }}" disabled>
+      </div>
+      <div class="form-group">
+        <label>User ID</label>
+        <input type="text" value="{{ current_user.user_uid }}" disabled>
+      </div>
+      <div class="form-group">
+        <label for="prof_name">Full Name</label>
+        <input type="text" id="prof_name" name="full_name" value="{{ current_user.full_name }}" required>
+      </div>
+      <div class="form-group">
+        <label for="prof_org">Organization</label>
+        <input type="text" id="prof_org" name="organization" value="{{ current_user.organization or '' }}">
+      </div>
+      <div class="form-group">
+        <label for="cur_pw">Current Password (for password change)</label>
+        <input type="password" id="cur_pw" name="current_password" placeholder="••••••••">
+      </div>
+      <div class="form-group">
+        <label for="new_pw">New Password (min 8 chars)</label>
+        <input type="password" id="new_pw" name="new_password" minlength="8" placeholder="Leave blank to keep current">
+      </div>
+      <div class="form-group full">
+        <button type="submit" class="btn btn-primary">Save Profile</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Organizer Operational Settings -->
+  {% if current_user.is_organizer %}
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Live Telemetry &amp; Policy Settings</h3>
+      <span class="badge badge-success">Organizer</span>
+    </div>
+    <form method="POST" action="{{ url_for('main.settings') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="section" value="system">
+
+      <div class="form-group">
+        <label for="poll_ms">Live Poll Interval (ms)</label>
+        <input type="number" id="poll_ms" name="live_poll_interval_ms" min="1000" max="60000" value="{{ settings.live_poll_interval_ms }}">
+      </div>
+      <div class="form-group">
+        <label for="stale_ms">Stale Threshold (ms)</label>
+        <input type="number" id="stale_ms" name="stale_threshold_ms" min="3000" max="120000" value="{{ settings.stale_threshold_ms }}">
+      </div>
+      <div class="form-group">
+        <label for="expiry_hrs">Default Pass Expiry (Hours)</label>
+        <input type="number" id="expiry_hrs" name="default_code_expiry_hours" min="1" max="720" value="{{ settings.default_code_expiry_hours }}">
+      </div>
+      <div class="form-group">
+        <label for="cert_issuer">Certificate Issuer Name</label>
+        <input type="text" id="cert_issuer" name="certificate_issuer" value="{{ settings.certificate_issuer }}">
+      </div>
+      <div class="form-group full">
+        <label class="checkbox-row">
+          <input type="checkbox" name="auto_close_full_sessions" {% if settings.auto_close_full_sessions == 'true' %}checked{% endif %}>
+          <span>Automatically close session check-in when capacity reaches 100%</span>
+        </label>
+      </div>
+      <div class="form-group full">
+        <label class="checkbox-row">
+          <input type="checkbox" name="allow_self_registration" {% if settings.allow_self_registration == 'true' %}checked{% endif %}>
+          <span>Allow participant self-registration on sign-up screen</span>
+        </label>
+      </div>
+      <div class="form-group full">
+        <button type="submit" class="btn btn-primary">Save Workspace Policies</button>
+      </div>
+    </form>
+  </div>
+  {% else %}
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Live Sync Configuration</h3>
+    </div>
+    <p style="color:var(--text-secondary);">System-wide telemetry and capacity policy controls are managed by Event Organizers.</p>
+    <div class="card-secondary" style="margin-top:12px;">
+      <div><strong>Polling Interval:</strong> {{ settings.live_poll_interval_ms }} ms</div>
+      <div style="margin-top:6px;"><strong>Stale Threshold:</strong> {{ settings.stale_threshold_ms }} ms</div>
+      <div style="margin-top:6px;"><strong>Certificate Issuer:</strong> {{ settings.certificate_issuer }}</div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if current_user.is_organizer %}
+<div class="grid-sidebar-layout">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Team &amp; Registered Accounts</h3>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>UID</th>
+            <th>User</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in team_users %}
+          <tr>
+            <td><span class="code-chip">{{ u.user_uid }}</span></td>
+            <td>
+              <div style="font-weight:600;">{{ u.full_name }}</div>
+              <div style="font-size:12px;color:var(--text-secondary);">@{{ u.username }} • {{ u.email }}</div>
+            </td>
+            <td><span class="badge badge-accent">{{ u.role_label }}</span></td>
+            <td>
+              <span class="badge {{ 'badge-success' if u.is_active else 'badge-danger' }}">
+                {{ 'ACTIVE' if u.is_active else 'DISABLED' }}
+              </span>
+            </td>
+            <td>
+              {% if u.id != current_user.id %}
+              <form method="POST" action="{{ url_for('main.toggle_user_active', user_id=u.id) }}" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm {{ 'btn-warning' if u.is_active else 'btn-success' }}">
+                  {{ 'Disable' if u.is_active else 'Enable' }}
+                </button>
+              </form>
+              {% else %}
+              <span style="font-size:12px;color:var(--text-secondary);">Current Session</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Provision Volunteer / Team User</h3>
+    </div>
+    <form method="POST" action="{{ url_for('main.settings') }}" class="form-grid" style="grid-template-columns:1fr;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="section" value="create_user">
+
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" name="full_name" required placeholder="Maya Lin">
+      </div>
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" name="username" required minlength="3" placeholder="checker.maya">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" name="email" required placeholder="maya@eventsync.local">
+      </div>
+      <div class="form-group">
+        <label>Role</label>
+        <select name="role">
+          <option value="volunteer" selected>Volunteer Checker</option>
+          <option value="organizer">Organizer</option>
+          <option value="participant">Participant</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Organization</label>
+        <input type="text" name="organization" placeholder="EventSync Ops">
+      </div>
+      <div class="form-group">
+        <label>Initial Password (min 8 chars)</label>
+        <input type="password" name="password" required minlength="8">
+      </div>
+      <button type="submit" class="btn btn-primary">Create User Account</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

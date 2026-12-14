@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs – {{ app_title }}{% endblock %}
+{% block page_heading %}Audit Logs{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h2 style="margin:0;font-size:20px;">Security &amp; Operational Audit Trail</h2>
+    <p class="page-subtitle">Immutable ledger of every check-in, validation rejection, authorization check, and configuration edit.</p>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('reports.audit_logs') }}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+    <div class="form-group" style="flex:1;min-width:220px;">
+      <label for="q">Search Logs</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="Audit ref, actor, target, reason...">
+    </div>
+    <div class="form-group" style="width:170px;">
+      <label for="outcome">Outcome</label>
+      <select id="outcome" name="outcome">
+        <option value="">All Outcomes</option>
+        <option value="success" {% if outcome == 'success' %}selected{% endif %}>Success</option>
+        <option value="rejected" {% if outcome == 'rejected' %}selected{% endif %}>Rejected</option>
+        <option value="warning" {% if outcome == 'warning' %}selected{% endif %}>Warning</option>
+        <option value="error" {% if outcome == 'error' %}selected{% endif %}>Error</option>
+      </select>
+    </div>
+    <div class="form-group" style="width:240px;">
+      <label for="action">Action Type</label>
+      <select id="action" name="action">
+        <option value="">All Actions</option>
+        {% for act in distinct_actions %}
+        <option value="{{ act }}" {% if action_filter == act %}selected{% endif %}>{{ act }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{{ url_for('reports.audit_logs') }}" class="btn">Reset</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Audit Ref</th>
+          <th>Actor &amp; Role</th>
+          <th>Action</th>
+          <th>Target</th>
+          <th>Outcome</th>
+          <th>Reason / Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <td style="font-size:12px;color:var(--text-secondary);white-space:nowrap;">{{ entry.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td><span class="code-chip">{{ entry.audit_ref }}</span></td>
+          <td>
+            <div style="font-weight:600;">{{ entry.actor_username }}</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);">{{ entry.actor_role|title }}</div>
+          </td>
+          <td><code style="font-size:12px;color:var(--btn-primary);font-weight:600;">{{ entry.action }}</code></td>
+          <td style="font-size:12.5px;">{{ entry.target_type }}: <strong>{{ entry.target_id }}</strong></td>
+          <td>
+            <span class="badge {{ 'badge-success' if entry.outcome == 'success' else 'badge-danger' if entry.outcome == 'rejected' else 'badge-warning' }}">
+              {{ entry.outcome|upper }}
+            </span>
+          </td>
+          <td style="font-size:12.5px;color:var(--text-secondary);">{{ entry.reason }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align:center;color:var(--text-secondary);padding:24px;">No audit entries match your filter.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

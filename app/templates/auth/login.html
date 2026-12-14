@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Sign In – {{ app_title }}{% endblock %}
+
+{% block auth_content %}
+<div class="auth-page">
+  <div class="auth-decor-ring ring-one" aria-hidden="true"></div>
+  <div class="auth-decor-ring ring-two" aria-hidden="true"></div>
+
+  <div class="auth-shell">
+    <!-- Left Column: Workshop Visual Showcase -->
+    <aside class="auth-showcase">
+      <img src="{{ url_for('static', filename='images/hero-workshop.jpg') }}" alt="Live technology workshop" class="auth-showcase-bg">
+      <div class="auth-showcase-overlay"></div>
+      <div class="auth-showcase-content">
+        <div>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+            <div class="brand-mark">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div>
+              <div style="font-size:17px;font-weight:700;color:#FFFFFF;">EventSync</div>
+              <div style="font-size:12px;color:#D9DDE2;">Live Workshop Check-In</div>
+            </div>
+          </div>
+          <h2 style="margin:0 0 10px;font-size:24px;line-height:1.25;color:#FFFFFF;">Seamless Live Workshop Check-In &amp; Telemetry</h2>
+          <p style="margin:0;font-size:13.5px;color:#D9DDE2;">
+            Coordinate multi-room technical workshops with atomic duplicate prevention, QR verification, and real-time capacity tracking.
+          </p>
+        </div>
+
+        <div class="auth-feature-list">
+          <div class="auth-feature-pill">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Role-based access for Organizers, Checkers &amp; Participants</span>
+          </div>
+          <div class="auth-feature-pill">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            <span>Real-time SSE &amp; polling attendance monitor</span>
+          </div>
+          <div class="auth-feature-pill">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3v3H7z"/><path d="M14 7h3v3h-3z"/><path d="M7 14h3v3H7z"/></svg>
+            <span>QR badge scanning &amp; digital participation certificates</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Column: White Auth Card -->
+    <section class="auth-card">
+      <div style="margin-bottom:22px;">
+        <span class="badge badge-accent" style="margin-bottom:10px;">
+          {% if needs_setup %}First-Run Initialization{% else %}Workspace Sign In{% endif %}
+        </span>
+        <h1 style="margin:0 0 6px;font-size:22px;font-weight:700;color:var(--text-primary);">
+          {% if needs_setup %}Initialize EventSync{% else %}Welcome Back{% endif %}
+        </h1>
+        <p style="margin:0;font-size:13px;color:var(--text-secondary);">
+          {% if needs_setup %}Create your Organizer account to configure the local workspace.{% else %}Sign in to manage events, verify passes, or access your badge.{% endif %}
+        </p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for category, msg in messages %}
+              <div class="alert alert-{{ category if category in ('success','warning','danger','info') else 'info' }}">{{ msg }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% if needs_setup %}
+      <div class="alert alert-info" style="margin-bottom:16px;font-size:12.5px;">
+        Create the primary Organizer account to initialize your SQLite database. No default passwords are stored in code.
+      </div>
+      <form method="POST" action="{{ url_for('auth.login') }}" class="form-grid" style="grid-template-columns:1fr;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="setup">
+
+        <div class="form-group">
+          <label for="setup_full_name">Organizer Full Name</label>
+          <input type="text" id="setup_full_name" name="full_name" required placeholder="e.g., Jordan Vance">
+        </div>
+        <div class="form-group">
+          <label for="setup_username">Username</label>
+          <input type="text" id="setup_username" name="username" required minlength="3" placeholder="e.g., organizer">
+        </div>
+        <div class="form-group">
+          <label for="setup_email">Email Address</label>
+          <input type="email" id="setup_email" name="email" required placeholder="organizer@eventsync.local">
+        </div>
+        <div class="form-group">
+          <label for="setup_password">Password (min 8 characters)</label>
+          <input type="password" id="setup_password" name="password" required minlength="8">
+        </div>
+        <div class="form-group">
+          <label for="setup_confirm">Confirm Password</label>
+          <input type="password" id="setup_confirm" name="confirm_password" required minlength="8">
+        </div>
+        <label class="checkbox-row" style="font-size:12.5px;margin:4px 0;">
+          <input type="checkbox" name="seed_demo" checked>
+          <span>Seed synthetic sample workshop data (events, sessions, <code>checker.maya</code> &amp; <code>alex.rivera</code>)</span>
+        </label>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Initialize EventSync Workspace</button>
+      </form>
+      {% else %}
+      <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}" class="form-grid" style="grid-template-columns:1fr;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="login">
+
+        <div class="form-group">
+          <label for="identifier">Username or Email</label>
+          <input type="text" id="identifier" name="identifier" required autofocus placeholder="Enter username or email">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required placeholder="Enter password">
+        </div>
+        <label class="checkbox-row" style="font-size:12.5px;">
+          <input type="checkbox" name="remember">
+          <span>Keep session active on this browser</span>
+        </label>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Sign In</button>
+      </form>
+
+      {% if allow_self_registration %}
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border-subtle);text-align:center;font-size:13px;color:var(--text-secondary);">
+        Attending a workshop? <a href="{{ url_for('auth.register') }}" style="font-weight:600;">Create Participant Account</a>
+      </div>
+      {% endif %}
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

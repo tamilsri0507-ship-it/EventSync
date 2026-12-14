@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Participant Management – {{ app_title }}{% endblock %}
+{% block page_heading %}Participant Management{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h2 style="margin:0;font-size:20px;">Participant Directory &amp; Pass Control</h2>
+    <p class="page-subtitle">Search passes, inspect QR badges, revoke/reactivate tickets, and issue digital certificates.</p>
+  </div>
+  <a href="{{ url_for('participants.register_participant') }}" class="btn btn-primary">+ Register Participant</a>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('participants.list_participants') }}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+    <div class="form-group" style="flex:1;min-width:220px;">
+      <label for="q">Smart Search</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="Name, email, pass code, organization...">
+    </div>
+    <div class="form-group" style="width:190px;">
+      <label for="event_id">Event</label>
+      <select id="event_id" name="event_id">
+        <option value="">All Events</option>
+        {% for evt in events %}
+        <option value="{{ evt.id }}" {% if selected_event_id == evt.id %}selected{% endif %}>{{ evt.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="width:200px;">
+      <label for="session_id">Session</label>
+      <select id="session_id" name="session_id">
+        <option value="">All Sessions</option>
+        {% for s in sessions %}
+        <option value="{{ s.id }}" {% if selected_session_id == s.id %}selected{% endif %}>{{ s.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="width:150px;">
+      <label for="status">Ticket State</label>
+      <select id="status" name="status">
+        <option value="">All States</option>
+        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+        <option value="checked_in" {% if status_filter == 'checked_in' %}selected{% endif %}>Checked In</option>
+        <option value="revoked" {% if status_filter == 'revoked' %}selected{% endif %}>Revoked</option>
+        <option value="expired" {% if status_filter == 'expired' %}selected{% endif %}>Expired</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Search</button>
+    <a href="{{ url_for('participants.list_participants') }}" class="btn">Reset</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Pass Code</th>
+          <th>Participant</th>
+          <th>Event &amp; Session</th>
+          <th>Status</th>
+          <th>QR &amp; Certificate</th>
+          {% if current_user.is_organizer %}<th>Organizer Controls</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in participants %}
+        <tr>
+          <td>
+            <span class="code-chip">{{ p.participant_code }}</span>
+            {% if p.code_expires_at %}
+            <div style="font-size:11px;color:var(--text-secondary);margin-top:4px;">Exp: {{ p.code_expires_at.strftime('%m-%d %H:%M') }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <div style="font-weight:600;">{{ p.full_name }}</div>
+            <div style="font-size:12px;color:var(--text-secondary);">{{ p.email }}{% if p.organization %} • {{ p.organization }}{% endif %}</div>
+          </td>
+          <td>
+            <div style="font-size:13px;">{{ p.session.title }}</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);">{{ p.event.title }}</div>
+          </td>
+          <td>
+            {% set st = p.effective_status %}
+            {% if st == 'checked_in' %}
+              <span class="badge badge-success">CHECKED IN</span>
+              <div style="font-size:11px;color:var(--text-secondary);margin-top:3px;">{{ p.check_in.checked_in_at.strftime('%H:%M:%S UTC') }}</div>
+            {% elif st == 'revoked' %}
+              <span class="badge badge-danger">REVOKED</span>
+            {% elif st == 'expired' %}
+              <span class="badge badge-warning">EXPIRED</span>
+            {% else %}
+              <span class="badge badge-accent">ACTIVE</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm"
+                onclick="openQrModal({{ p.participant_code|tojson }}, {{ p.full_name|tojson }}, {{ p.session.title|tojson }}, '{{ url_for('participants.participant_qr_png', participant_id=p.id) }}')">
+                QR Pass
+              </button>
+              {% if p.is_checked_in %}
+              <a href="{{ url_for('participants.participant_certificate_pdf', participant_id=p.id) }}" class="btn btn-sm btn-success">Certificate</a>
+              {% endif %}
+            </div>
+          </td>
+          {% if current_user.is_organizer %}
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              {% if p.ticket_status != 'revoked' %}
+                <form method="POST" action="{{ url_for('participants.update_participant_status', participant_id=p.id) }}" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="revoke">
+                  <button type="submit" class="btn btn-sm btn-warning">Revoke</button>
+                </form>
+              {% else %}
+                <form method="POST" action="{{ url_for('participants.update_participant_status', participant_id=p.id) }}" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="activate">
+                  <button type="submit" class="btn btn-sm btn-success">Reactivate</button>
+                </form>
+              {% endif %}
+              {% if not p.is_checked_in and p.effective_status == 'active' %}
+                <form method="POST" action="{{ url_for('participants.update_participant_status', participant_id=p.id) }}" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="expire">
+                  <button type="submit" class="btn btn-sm">Expire</button>
+                </form>
+                <form method="POST" action="{{ url_for('participants.update_participant_status', participant_id=p.id) }}" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="regenerate">
+                  <button type="submit" class="btn btn-sm">Rotate Code</button>
+                </form>
+              {% endif %}
+              <form method="POST" action="{{ url_for('participants.delete_participant', participant_id=p.id) }}" style="margin:0;" onsubmit="return confirm('Delete this participant registration?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" style="text-align:center;color:var(--text-secondary);padding:24px;">No participants match your search criteria.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- QR Modal -->
+<div class="modal-backdrop" id="qrPassModal">
+  <div class="modal-panel" style="max-width:380px;text-align:center;">
+    <div class="card-header">
+      <h3 class="card-title">Digital Workshop Pass</h3>
+      <button type="button" class="btn btn-sm" onclick="window.EventSync.closeModal('qrPassModal')">Close</button>
+    </div>
+    <div id="qrModalName" style="font-weight:700;font-size:17px;"></div>
+    <div id="qrModalSession" style="font-size:12.5px;color:var(--text-secondary);margin-bottom:14px;"></div>
+    <div class="qr-preview-box" style="margin-bottom:14px;">
+      <img id="qrModalImg" src="" alt="QR Pass" width="210" height="210">
+    </div>
+    <div><span class="code-chip" id="qrModalCode" style="font-size:15px;"></span></div>
+    <div style="margin-top:16px;">
+      <a id="qrModalDownload" href="#" download class="btn btn-primary">Download QR PNG</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openQrModal(code, name, sessionTitle, imgUrl) {
+  document.getElementById("qrModalName").textContent = name;
+  document.getElementById("qrModalSession").textContent = sessionTitle;
+  document.getElementById("qrModalCode").textContent = code;
+  document.getElementById("qrModalImg").src = imgUrl;
+  document.getElementById("qrModalDownload").href = imgUrl;
+  document.getElementById("qrModalDownload").setAttribute("download", `${code}_qr.png`);
+  window.EventSync.openModal("qrPassModal");
+}
+</script>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}403 Forbidden – {{ app_title }}{% endblock %}
+{% block page_heading %}Access Denied{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px;margin:40px auto;text-align:center;">
+  <span class="badge badge-danger" style="margin-bottom:12px;">403 FORBIDDEN</span>
+  <h2 style="margin:8px 0;">Insufficient Role Permissions</h2>
+  <p style="color:var(--text-secondary);">Your current role does not permit access to this resource. This attempt has been recorded in the Audit Log.</p>
+  <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary" style="margin-top:12px;">Return to Dashboard</a>
+</div>
+{% endblock %}

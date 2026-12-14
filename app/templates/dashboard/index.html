@@ -1,0 +1,560 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – {{ app_title }}{% endblock %}
+{% block page_heading %}Executive Dashboard{% endblock %}
+
+{% block content %}
+<!-- Full-Width Hero Section with 3D Organizer Model -->
+<section class="hero-banner">
+  <img src="{{ url_for('static', filename='images/hero-workshop.jpg') }}" alt="Workshop conference backdrop" class="hero-bg-photo">
+  <div class="hero-organizer-layer" aria-hidden="true">
+    <img src="{{ url_for('static', filename='images/hero-organizer-3d.jpg') }}" alt="" class="hero-organizer-img">
+  </div>
+  <div class="hero-inner">
+    <div>
+      <div class="hero-welcome">
+        <span>Welcome back, {{ current_user.full_name }}</span>
+        <span>•</span>
+        <span>{{ current_user.role_label }}</span>
+      </div>
+      <h2 class="hero-title">Workshop Operations Overview</h2>
+      <p class="hero-desc">
+        Monitor live workshop attendance, verify participant passes with zero-duplicate guarantees, and track real-time session capacity across every room.
+      </p>
+      <div class="hero-actions">
+        {% if current_user.role in ('organizer', 'volunteer') %}
+          <a href="{{ url_for('checkin.live_checkin') }}" class="hero-btn-dark">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" fill="rgba(255,255,255,0.18)"/><polygon points="10,8 16,12 10,16" fill="#FFFFFF"/></svg>
+            <span>Live Check-In</span>
+          </a>
+          <a href="{{ url_for('events.list_events') }}" class="hero-btn-light">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+            <span>View Event</span>
+          </a>
+          <a href="{{ url_for('checkin.live_monitor') }}" class="hero-btn-light">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>Live Monitor</span>
+          </a>
+        {% else %}
+          <a href="{{ url_for('participants.register_participant') }}" class="hero-btn-dark">
+            <span>Register for a Session</span>
+          </a>
+          <a href="#myPassesSection" class="hero-btn-light">
+            <span>View My Passes</span>
+          </a>
+        {% endif %}
+      </div>
+    </div>
+    <div aria-hidden="true"></div>
+  </div>
+</section>
+
+<!-- 4 Statistics Cards with 3D Icons -->
+<div class="kpi-grid">
+  <!-- 1. Total Participants -->
+  <div class="kpi-card">
+    <div class="kpi-icon-3d" aria-hidden="true">
+      <svg class="icon-3d" width="54" height="54" viewBox="0 0 64 64" fill="none">
+        <defs>
+          <linearGradient id="pGrad1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#C9BFE6"/><stop offset="100%" stop-color="#766B9C"/></linearGradient>
+          <linearGradient id="pGrad2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#E5DFF7"/><stop offset="100%" stop-color="#9A8EC4"/></linearGradient>
+        </defs>
+        <circle cx="20" cy="24" r="7" fill="url(#pGrad2)"/>
+        <path d="M10 43c0-5.5 4.5-9.5 10-9.5s10 4 10 9.5v3H10v-3z" fill="url(#pGrad2)"/>
+        <circle cx="44" cy="24" r="7" fill="url(#pGrad2)"/>
+        <path d="M34 43c0-5.5 4.5-9.5 10-9.5s10 4 10 9.5v3H34v-3z" fill="url(#pGrad2)"/>
+        <circle cx="32" cy="21" r="8.5" fill="url(#pGrad1)"/>
+        <path d="M19 46c0-6.8 5.8-11.5 13-11.5s13 4.7 13 11.5v3.5H19V46z" fill="url(#pGrad1)"/>
+      </svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">
+        <span>Total Participants</span>
+        <span class="badge badge-accent">Active</span>
+      </div>
+      <div class="kpi-value" id="kpiTotalParticipants">{{ metrics.total_participants }}</div>
+      <div class="kpi-meta">Registered across active workshops</div>
+    </div>
+  </div>
+
+  <!-- 2. Total Checked-In -->
+  <div class="kpi-card">
+    <div class="kpi-icon-3d" aria-hidden="true">
+      <svg class="icon-3d" width="54" height="54" viewBox="0 0 64 64" fill="none">
+        <defs>
+          <linearGradient id="clipBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#DED6F4"/><stop offset="100%" stop-color="#7A709E"/></linearGradient>
+          <linearGradient id="clipPaper" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#ECE7FA"/></linearGradient>
+          <linearGradient id="chkOrb" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6A5F91"/><stop offset="100%" stop-color="#3E3859"/></linearGradient>
+        </defs>
+        <rect x="13" y="12" width="32" height="40" rx="6" fill="url(#clipBody)"/>
+        <rect x="17" y="17" width="24" height="31" rx="3" fill="url(#clipPaper)"/>
+        <rect x="23" y="8" width="12" height="7" rx="3" fill="#5A527A"/>
+        <path d="M21 25h14M21 31h10M21 37h8" stroke="#ABA1CE" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="44" cy="40" r="10" fill="url(#chkOrb)"/>
+        <path d="M39.5 40.2l3 3 6-6" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">
+        <span>Total Checked-In</span>
+        <span class="badge badge-success">Verified</span>
+      </div>
+      <div class="kpi-value" id="kpiCheckedIn">{{ metrics.total_checked_in }}</div>
+      <div class="kpi-meta">Zero-duplicate atomic check-ins</div>
+    </div>
+  </div>
+
+  <!-- 3. Available Seats -->
+  <div class="kpi-card">
+    <div class="kpi-icon-3d" aria-hidden="true">
+      <svg class="icon-3d" width="54" height="54" viewBox="0 0 64 64" fill="none">
+        <defs>
+          <linearGradient id="seatBack" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9A8EC4"/><stop offset="100%" stop-color="#4A4369"/></linearGradient>
+          <linearGradient id="seatBase" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#B9B0DC"/><stop offset="100%" stop-color="#69608E"/></linearGradient>
+        </defs>
+        <rect x="20" y="13" width="24" height="22" rx="6" fill="url(#seatBack)"/>
+        <rect x="16" y="32" width="32" height="10" rx="4" fill="url(#seatBase)"/>
+        <rect x="14" y="25" width="5" height="16" rx="2.5" fill="#5D5580"/>
+        <rect x="45" y="25" width="5" height="16" rx="2.5" fill="#5D5580"/>
+        <path d="M21 42v10M43 42v10" stroke="#4D4769" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">
+        <span>Available Seats</span>
+        <span class="badge">Cap {{ metrics.total_capacity }}</span>
+      </div>
+      <div class="kpi-value" id="kpiAvailableSeats">{{ metrics.available_seats }}</div>
+      <div class="kpi-meta">Occupied capacity: <strong id="kpiCapacityPct">{{ metrics.capacity_percentage }}%</strong></div>
+    </div>
+  </div>
+
+  <!-- 4. Attendance Percentage -->
+  <div class="kpi-card">
+    <div class="kpi-icon-3d" aria-hidden="true">
+      <svg class="icon-3d" width="54" height="54" viewBox="0 0 64 64" fill="none">
+        <defs>
+          <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#766BA1"/><stop offset="100%" stop-color="#3D3856"/></linearGradient>
+          <linearGradient id="barLight" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#B5ABE0"/><stop offset="100%" stop-color="#6E6396"/></linearGradient>
+        </defs>
+        <rect x="14" y="34" width="8" height="16" rx="2.5" fill="url(#barLight)"/>
+        <rect x="26" y="27" width="8" height="23" rx="2.5" fill="url(#barGrad)"/>
+        <rect x="38" y="19" width="8" height="31" rx="2.5" fill="url(#barGrad)"/>
+        <path d="M14 28L28 19L36 22L48 12" stroke="#4A4466" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M42 11h7v7" stroke="#4A4466" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">
+        <span>Attendance Percentage</span>
+        <span class="badge badge-accent">Live Rate</span>
+      </div>
+      <div class="kpi-value" id="kpiAttendancePct">{{ metrics.attendance_percentage }}%</div>
+      <div class="kpi-meta">Synced: {{ metrics.server_timestamp }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Reference Split: Featured Workshop Tracks (Left) + Quick Action Panel & Participant Insights (Right) -->
+<div class="dashboard-main-split">
+  <!-- Left: Featured Workshop Tracks Card -->
+  <div class="card">
+    <div class="card-header" style="margin-bottom:14px;">
+      <div>
+        <h3 class="card-title">
+          <svg class="icon-3d-sm" width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="12" width="4" height="8" rx="1.2" fill="#9A8EC4"/>
+            <rect x="10" y="7" width="4" height="13" rx="1.2" fill="#5D5482"/>
+            <rect x="17" y="4" width="4" height="16" rx="1.2" fill="#3B3654"/>
+          </svg>
+          <span>Featured Workshop Tracks</span>
+        </h3>
+        <div style="font-size:12.5px;color:var(--text-secondary);margin-top:2px;">Live track availability across AI &amp; Machine Learning, Web Development, and Data Science.</div>
+      </div>
+      {% if current_user.role in ('organizer', 'volunteer') %}
+        <a href="{{ url_for('events.list_events') }}" class="btn btn-sm">Manage All Events →</a>
+      {% else %}
+        <a href="{{ url_for('participants.register_participant') }}" class="btn btn-sm">Browse Sessions →</a>
+      {% endif %}
+    </div>
+
+    <div class="track-cards-row">
+      {% for card in track_cards %}
+      {% set evt = card.event %}
+      <article class="track-ref-card">
+        <div class="track-ref-media">
+          <img src="{{ url_for('static', filename=card.image) }}" alt="{{ card.track_title }}">
+          <div class="track-ref-badges">
+            <span class="track-ref-cat">{{ evt.category if evt else card.default_category }}</span>
+            {% if evt %}
+              <span class="badge {{ 'badge-success' if evt.status == 'active' else 'badge-warning' }}">{{ evt.status|upper }}</span>
+            {% else %}
+              <span class="badge">UNSCHEDULED</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="track-ref-body">
+          <div class="track-ref-title-row">
+            <div class="track-ref-title">{{ evt.title if evt else card.track_title }}</div>
+            {% if evt %}
+              {% if current_user.role in ('organizer', 'volunteer') %}
+                <a href="{{ url_for('events.list_sessions', event_id=evt.id) }}" class="track-arrow-btn" title="View Sessions">→</a>
+              {% else %}
+                <a href="{{ url_for('participants.register_participant') }}" class="track-arrow-btn" title="Register">→</a>
+              {% endif %}
+            {% else %}
+              <a href="{{ url_for('events.list_events') if current_user.role in ('organizer', 'volunteer') else url_for('participants.register_participant') }}" class="track-arrow-btn" title="Open Events">→</a>
+            {% endif %}
+          </div>
+          {% if evt %}
+            <div class="track-ref-meta">
+              {{ evt.start_date.strftime('%b %d, %H:%M') }} • {{ evt.venue }}<br>
+              <strong>{{ evt.total_checked_in }} / {{ evt.total_session_capacity }}</strong> seats checked in
+            </div>
+          {% else %}
+            <div class="track-ref-meta">No active event scheduled yet • 0 / 0 seats</div>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Right Column: Quick Action Panel + Participant Insights -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <div class="card">
+      <div class="card-header" style="margin-bottom:12px;">
+        <h3 class="card-title">
+          <svg class="icon-3d-sm" width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <defs><linearGradient id="boltOrb" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6B6196"/><stop offset="100%" stop-color="#383252"/></linearGradient></defs>
+            <circle cx="12" cy="12" r="10" fill="url(#boltOrb)"/>
+            <path d="M13 6l-5 7h4l-1 5 5-7h-4l1-5z" fill="#FFFFFF"/>
+          </svg>
+          <span>Quick Action Panel</span>
+        </h3>
+        <span class="badge badge-accent">{{ current_user.role_label }}</span>
+      </div>
+
+      <div class="quick-action-grid">
+        {% if current_user.role in ('organizer', 'volunteer') %}
+        <a href="{{ url_for('checkin.live_checkin') }}" class="quick-action-tile">
+          <span class="quick-action-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#453E66" stroke-width="2.1"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1.5" fill="#DFD5FB"/></svg>
+          </span>
+          <span>Live Check-In</span>
+        </a>
+        <a href="{{ url_for('participants.register_participant') }}" class="quick-action-tile">
+          <span class="quick-action-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="9.5" cy="8" r="3.5" fill="#6D6399"/><path d="M3.5 19.5c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5" fill="#8E83BA"/><path d="M19 8v6M16 11h6" stroke="#3E375C" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </span>
+          <span>Register Guest</span>
+        </a>
+        <a href="{{ url_for('checkin.live_monitor') }}" class="quick-action-tile">
+          <span class="quick-action-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="13" rx="2.5" fill="#EAE4FA" stroke="#534A78" stroke-width="1.8"/><path d="M6 11h3l2-4 2 7 2-3h3" stroke="#453E66" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 20h8" stroke="#534A78" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <span>Live Monitor</span>
+        </a>
+        <a href="{{ url_for('reports.export_pdf') }}" class="quick-action-tile">
+          <span class="quick-action-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="#453E66" stroke-width="2" stroke-linecap="round"/><path d="M12 4v10m0 0l-4-4m4 4l4-4" stroke="#5A5082" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span>Export PDF</span>
+        </a>
+        {% else %}
+        <a href="{{ url_for('participants.register_participant') }}" class="quick-action-tile">
+          <span class="quick-action-icon">+</span>
+          <span>Join Session</span>
+        </a>
+        <a href="{{ url_for('main.settings') }}" class="quick-action-tile">
+          <span class="quick-action-icon">⚙</span>
+          <span>My Settings</span>
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header" style="margin-bottom:12px;">
+        <h3 class="card-title">
+          <svg class="icon-3d-sm" width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <circle cx="9" cy="8.5" r="3" fill="#8C80BA"/>
+            <path d="M4 18.5c0-2.8 2.2-4.8 5-4.8s5 2 5 4.8" fill="#6F639C"/>
+            <circle cx="16.5" cy="9.5" r="2.5" fill="#B5ABE0"/>
+            <path d="M14.5 18.5h6c0-2.2-1.5-3.8-3.5-4.1" stroke="#8C80BA" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Participant Insights</span>
+        </h3>
+        <span class="badge">Real DB Counts</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px;">
+        <div class="card-secondary" style="text-align:center;padding:10px;">
+          <div style="font-size:18px;font-weight:800;">{{ participant_insights.pending_count }}</div>
+          <div style="font-size:11px;color:var(--text-secondary);">Pending</div>
+        </div>
+        <div class="card-secondary" style="text-align:center;padding:10px;">
+          <div style="font-size:18px;font-weight:800;color:var(--color-warning);">{{ participant_insights.expired_count }}</div>
+          <div style="font-size:11px;color:var(--text-secondary);">Expired</div>
+        </div>
+        <div class="card-secondary" style="text-align:center;padding:10px;">
+          <div style="font-size:18px;font-weight:800;color:var(--color-danger);">{{ participant_insights.revoked_count }}</div>
+          <div style="font-size:11px;color:var(--text-secondary);">Revoked</div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--text-secondary);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <span>QR Scans: <strong style="color:var(--text-primary);">{{ participant_insights.qr_count }}</strong></span>
+        <span>Code Entry: <strong style="color:var(--text-primary);">{{ participant_insights.code_count }}</strong></span>
+        <span>Manual: <strong style="color:var(--text-primary);">{{ participant_insights.manual_count }}</strong></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if current_user.is_participant %}
+<div class="card" id="myPassesSection" style="margin-bottom:20px;">
+  <div class="card-header">
+    <h3 class="card-title">My Workshop Passes &amp; Digital Certificates</h3>
+    <a href="{{ url_for('participants.register_participant') }}" class="btn btn-sm btn-primary">+ Join Another Session</a>
+  </div>
+  {% if my_passes %}
+    <div class="grid-2">
+      {% for p in my_passes %}
+      <div class="card-secondary" style="display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:600;font-size:15px;">{{ p.session.title }}</div>
+          <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:8px;">{{ p.event.title }} • {{ p.session.room }}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span class="code-chip">{{ p.participant_code }}</span>
+            {% if p.effective_status == 'checked_in' %}
+              <span class="badge badge-success">Checked In</span>
+            {% elif p.effective_status == 'revoked' %}
+              <span class="badge badge-danger">Revoked</span>
+            {% elif p.effective_status == 'expired' %}
+              <span class="badge badge-warning">Expired</span>
+            {% else %}
+              <span class="badge badge-accent">Active Pass</span>
+            {% endif %}
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="{{ url_for('participants.participant_qr_png', participant_id=p.id) }}" target="_blank" class="btn btn-sm">Open QR Pass</a>
+            {% if p.is_checked_in %}
+              <a href="{{ url_for('participants.participant_certificate_pdf', participant_id=p.id) }}" class="btn btn-sm btn-success">Download Certificate PDF</a>
+            {% endif %}
+          </div>
+        </div>
+        <div class="qr-preview-box">
+          <img src="{{ url_for('participants.participant_qr_png', participant_id=p.id) }}" alt="QR Pass {{ p.participant_code }}" width="92" height="92">
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p style="color:var(--text-secondary);margin:0;">You have no active workshop registrations yet. Click <strong>Join Another Session</strong> to generate your pass.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Attendance Analytics & Featured Event Details -->
+<div class="grid-sidebar-layout" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Attendance Analytics (Hourly Velocity)</h3>
+        <div style="font-size:12px;color:var(--text-secondary);">Live database check-ins across the last 6 hours</div>
+      </div>
+      {% if current_user.role in ('organizer', 'volunteer') %}
+        <a href="{{ url_for('reports.analytics') }}" class="btn btn-sm">Full Reports</a>
+      {% endif %}
+    </div>
+    <div class="chart-box">
+      <canvas id="dashboardTrendChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Featured Upcoming Workshop</h3>
+      {% if featured_event %}
+        <span class="badge {{ 'badge-success' if featured_event.status == 'active' else 'badge-warning' }}">{{ featured_event.status|upper }}</span>
+      {% endif %}
+    </div>
+    {% if featured_event %}
+      <div style="font-size:16px;font-weight:700;margin-bottom:4px;">{{ featured_event.title }}</div>
+      <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:14px;">
+        {% if featured_session %}Next Session: <strong style="color:var(--text-primary);">{{ featured_session.title }}</strong>{% else %}{{ featured_event.category }}{% endif %}
+      </div>
+      <div class="grid-2" style="gap:10px;margin-bottom:14px;">
+        <div class="card-secondary">
+          <div style="font-size:11px;color:var(--text-secondary);">Date &amp; Time</div>
+          <div style="font-weight:700;margin-top:2px;">{{ featured_event.start_date.strftime('%b %d, %Y • %H:%M') }}</div>
+        </div>
+        <div class="card-secondary">
+          <div style="font-size:11px;color:var(--text-secondary);">Venue</div>
+          <div style="font-weight:700;margin-top:2px;">{{ featured_event.venue }}</div>
+        </div>
+        <div class="card-secondary">
+          <div style="font-size:11px;color:var(--text-secondary);">Live Occupancy</div>
+          <div style="font-weight:700;margin-top:2px;">{{ featured_event.total_checked_in }} / {{ featured_event.total_session_capacity }}</div>
+        </div>
+        <div class="card-secondary">
+          <div style="font-size:11px;color:var(--text-secondary);">Attendance Rate</div>
+          <div style="font-weight:700;margin-top:2px;">{{ featured_event.attendance_rate }}%</div>
+        </div>
+      </div>
+    {% else %}
+      <div class="card-secondary" style="color:var(--text-secondary);">No active events scheduled yet.</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Event Timeline (Upcoming Sessions) & Recent Activity Feed -->
+<div class="grid-2" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Event Timeline &amp; Upcoming Sessions</h3>
+        <div style="font-size:12px;color:var(--text-secondary);">Live seat progress across scheduled sessions</div>
+      </div>
+      {% if current_user.role in ('organizer', 'volunteer') %}
+        <a href="{{ url_for('events.list_sessions') }}" class="btn btn-sm">All Sessions</a>
+      {% endif %}
+    </div>
+    <div class="timeline" id="liveSessionsGrid">
+      {% for s in metrics.upcoming_sessions %}
+      <div class="card-secondary">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:600;color:var(--text-primary);">{{ s.title }}</div>
+            <div style="font-size:12px;color:var(--text-secondary);">{{ s.event.title }} • {{ s.room }} • {{ s.start_time.strftime('%b %d %H:%M') }}</div>
+          </div>
+          <span class="badge {{ 'badge-success' if s.status == 'live' else 'badge-accent' }}">{{ s.status|upper }}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;">
+          <span>Checked In: <strong>{{ s.checked_in_count }} / {{ s.capacity }}</strong></span>
+          <span style="color:var(--text-secondary);">{{ s.available_seats }} seats left ({{ s.capacity_percentage }}%)</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill {{ 'full' if s.capacity_percentage >= 100 else 'healthy' if s.capacity_percentage >= 70 else '' }}" style="width:{{ s.capacity_percentage }}%"></div>
+        </div>
+      </div>
+      {% else %}
+      <div class="card-secondary" style="color:var(--text-secondary);">No upcoming or live sessions found.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Recent Activity Feed</h3>
+        <div style="font-size:12px;color:var(--text-secondary);">Latest verified check-in arrivals</div>
+      </div>
+      {% if current_user.role in ('organizer', 'volunteer') %}
+        <a href="{{ url_for('reports.audit_logs') }}" class="btn btn-sm">Audit Logs</a>
+      {% endif %}
+    </div>
+    <div class="timeline" id="liveRecentFeed">
+      {% if metrics.recent_checkins %}
+        {% for chk in metrics.recent_checkins %}
+        <div class="timeline-item">
+          <span class="timeline-dot" style="background:var(--color-success);"></span>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:13px;">{{ chk.participant.full_name }}</strong>
+              <span class="code-chip">{{ chk.participant.participant_code }}</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+              {{ chk.session.title }} • via {{ chk.method|upper }} • {{ chk.checked_in_at.strftime('%H:%M:%S UTC') }}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="color:var(--text-secondary);font-size:13px;">No check-ins recorded yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Certificate Preview & Workshop Statistics -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Certificate Preview</h3>
+      <span class="badge badge-success">PDF Ready</span>
+    </div>
+    {% if certificate_preview %}
+      <div class="cert-preview-card">
+        <div class="cert-preview-inner">
+          <div style="font-size:10.5px;letter-spacing:0.12em;color:var(--text-secondary);font-weight:700;">EVENTSYNC – LIVE WORKSHOP CHECK-IN</div>
+          <div style="font-size:18px;font-weight:700;margin:6px 0 4px;color:var(--text-primary);">Certificate of Participation</div>
+          <div style="font-size:12px;color:var(--text-secondary);">Awarded to</div>
+          <div style="font-size:17px;font-weight:700;color:#4B3E76;margin:4px 0;">{{ certificate_preview.full_name }}</div>
+          <div style="font-size:12px;color:var(--text-primary);">{{ certificate_preview.session.title }}</div>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:6px;">
+            Ref: {{ certificate_preview.check_in.check_in_ref }} • Issuer: {{ workshop_stats.issuer_name }}
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--text-secondary);">Verified pass: <span class="code-chip">{{ certificate_preview.participant_code }}</span></span>
+        <a href="{{ url_for('participants.participant_certificate_pdf', participant_id=certificate_preview.id) }}" class="btn btn-sm btn-primary">Download Certificate PDF</a>
+      </div>
+    {% else %}
+      <div class="card-secondary" style="color:var(--text-secondary);">
+        Digital certificates unlock automatically once a participant completes live check-in.
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Workshop Statistics</h3>
+      <span class="badge badge-accent">Live Database</span>
+    </div>
+    <div class="grid-2" style="gap:12px;">
+      <div class="card-secondary">
+        <div style="font-size:12px;color:var(--text-secondary);">Active / Total Events</div>
+        <div style="font-size:22px;font-weight:800;margin-top:4px;">{{ workshop_stats.active_events }} <span style="font-size:13px;color:var(--text-secondary);">/ {{ workshop_stats.total_events }}</span></div>
+      </div>
+      <div class="card-secondary">
+        <div style="font-size:12px;color:var(--text-secondary);">Live / Total Sessions</div>
+        <div style="font-size:22px;font-weight:800;margin-top:4px;">{{ workshop_stats.live_sessions }} <span style="font-size:13px;color:var(--text-secondary);">/ {{ workshop_stats.total_sessions }}</span></div>
+      </div>
+      <div class="card-secondary">
+        <div style="font-size:12px;color:var(--text-secondary);">Sync Polling Interval</div>
+        <div style="font-size:18px;font-weight:800;margin-top:4px;">{{ (settings.live_poll_interval_ms|int / 1000)|round(1) }}s</div>
+      </div>
+      <div class="card-secondary">
+        <div style="font-size:12px;color:var(--text-secondary);">Top Organizations</div>
+        <div style="font-size:12px;margin-top:4px;color:var(--text-primary);">
+          {% if participant_insights.top_orgs %}
+            {{ participant_insights.top_orgs|map(attribute='name')|join(', ') }}
+          {% else %}
+            No organizations recorded yet
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/live_monitor.js') }}"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const trendChart = window.EventSync.initDashboardTrendChart(
+      "dashboardTrendChart",
+      {{ metrics.trend_labels|tojson }},
+      {{ metrics.trend_counts|tojson }}
+    );
+    window.EventSync.startLiveTelemetry({
+      pollIntervalMs: {{ settings.live_poll_interval_ms|int }},
+      staleThresholdMs: {{ settings.stale_threshold_ms|int }},
+      useSse: false,
+      trendChart: trendChart
+    });
+  });
+</script>
+{% endblock %}

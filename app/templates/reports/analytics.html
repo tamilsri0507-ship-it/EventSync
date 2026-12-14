@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Analytics – {{ app_title }}{% endblock %}
+{% block page_heading %}Reports &amp; Analytics{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h2 style="margin:0;font-size:20px;">Attendance Analytics &amp; Exports</h2>
+    <p class="page-subtitle">Session-wise attendance comparison, check-in method distribution, and CSV/PDF reporting.</p>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="{{ url_for('reports.export_csv', event_id=selected_event_id, session_id=selected_session_id) }}" class="btn">Download CSV Report</a>
+    <a href="{{ url_for('reports.export_pdf', event_id=selected_event_id, session_id=selected_session_id) }}" class="btn btn-primary">Download PDF Report</a>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('reports.analytics') }}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+    <div class="form-group" style="width:240px;">
+      <label for="event_id">Filter by Event</label>
+      <select id="event_id" name="event_id">
+        <option value="">All Events</option>
+        {% for evt in events %}
+        <option value="{{ evt.id }}" {% if selected_event_id == evt.id %}selected{% endif %}>{{ evt.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="width:260px;">
+      <label for="session_id">Filter by Session</label>
+      <select id="session_id" name="session_id">
+        <option value="">All Sessions</option>
+        {% for s in sessions %}
+        <option value="{{ s.id }}" {% if selected_session_id == s.id %}selected{% endif %}>{{ s.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Apply Filter</button>
+    <a href="{{ url_for('reports.analytics') }}" class="btn">Reset</a>
+  </form>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Active Registrations</span></div>
+    <div class="kpi-value">{{ summary.active_reg }}</div>
+    <div class="kpi-meta">{{ summary.pending_count }} awaiting arrival</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Verified Check-Ins</span></div>
+    <div class="kpi-value">{{ summary.checked_count }}</div>
+    <div class="kpi-meta">{{ summary.attendance_rate }}% attendance rate</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Revoked Passes</span></div>
+    <div class="kpi-value">{{ summary.revoked_count }}</div>
+    <div class="kpi-meta">Blocked from admission</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Expired Passes</span></div>
+    <div class="kpi-value">{{ summary.expired_count }}</div>
+    <div class="kpi-meta">Past validity window</div>
+  </div>
+</div>
+
+<div class="grid-sidebar-layout" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Session-Wise Attendance vs Capacity</h3>
+      <span class="badge badge-accent">Bar Analytics</span>
+    </div>
+    <div class="chart-box">
+      <canvas id="sessionAttendanceChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Check-In Method Breakdown</h3>
+      <span class="badge badge-success">Distribution</span>
+    </div>
+    <div class="chart-box">
+      <canvas id="methodBreakdownChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">Validation Gate Rejection Breakdown (Audit Telemetry)</h3>
+    <span class="badge badge-warning">Security &amp; Integrity</span>
+  </div>
+  <div class="chart-box">
+    <canvas id="rejectionBreakdownChart"></canvas>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    window.EventSync.initReportsCharts({
+      sessionChart: {{ session_chart|tojson }},
+      methodCounts: {{ method_counts|tojson }},
+      rejectionStats: {{ rejection_stats|tojson }}
+    });
+  });
+</script>
+{% endblock %}

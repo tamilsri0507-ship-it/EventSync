@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Live Attendance Monitor – {{ app_title }}{% endblock %}
+{% block page_heading %}Live Attendance Monitor{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h2 style="margin:0;font-size:20px;">Real-Time Attendance Telemetry</h2>
+    <p class="page-subtitle">Live SSE stream with automatic polling fallback, stale connection detection, and multi-browser sync.</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <a href="{{ url_for('checkin.live_checkin') }}" class="btn btn-primary">Open Check-In Desk</a>
+    <a href="{{ url_for('reports.analytics') }}" class="btn">Analytics &amp; Exports</a>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Active Registrations</span></div>
+    <div class="kpi-value" id="kpiTotalParticipants">{{ snapshot.stats.total_participants }}</div>
+    <div class="kpi-meta">Non-revoked workshop passes</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Verified Checked-In</span><span class="badge badge-success">LIVE</span></div>
+    <div class="kpi-value" id="kpiCheckedIn">{{ snapshot.stats.total_checked_in }}</div>
+    <div class="kpi-meta">Atomic database count</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Remaining Seats</span></div>
+    <div class="kpi-value" id="kpiAvailableSeats">{{ snapshot.stats.available_seats }}</div>
+    <div class="kpi-meta">Occupancy: <strong id="kpiCapacityPct">{{ snapshot.stats.capacity_percentage }}%</strong></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label"><span>Attendance Rate</span></div>
+    <div class="kpi-value" id="kpiAttendancePct">{{ snapshot.stats.attendance_percentage }}%</div>
+    <div class="kpi-meta">Synced live every {{ (settings.live_poll_interval_ms|int / 1000)|round(1) }}s</div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <h3 class="card-title">Live Session Capacity &amp; Occupancy</h3>
+    <span class="badge badge-accent">Auto-Updating</span>
+  </div>
+  <div class="grid-3" id="liveSessionsGrid">
+    {% for s in snapshot.sessions %}
+    <div class="card-secondary">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+        <div>
+          <div style="font-weight:600;">{{ s.title }}</div>
+          <div style="font-size:12px;color:var(--text-secondary);">{{ s.event_title }} • {{ s.room }}</div>
+        </div>
+        <span class="badge {{ 'badge-success' if s.status == 'live' else 'badge-accent' }}">{{ s.status|upper }}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px;">
+        <span>Checked In: <strong>{{ s.checked_in_count }} / {{ s.capacity }}</strong></span>
+        <span style="color:var(--text-secondary);">{{ s.available_seats }} seats left ({{ s.capacity_percentage }}%)</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill {{ 'full' if s.capacity_percentage >= 100 else 'healthy' if s.capacity_percentage >= 70 else '' }}" style="width:{{ s.capacity_percentage }}%"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Live Check-In Stream</h3>
+      <span class="badge badge-success">Verified</span>
+    </div>
+    <div class="timeline" id="liveRecentFeed">
+      {% for c in snapshot.recent_checkins %}
+      <div class="timeline-item">
+        <span class="timeline-dot" style="background:var(--color-success);"></span>
+        <div style="flex:1;">
+          <div style="display:flex;justify-content:space-between;gap:8px;">
+            <strong>{{ c.participant_name }}</strong>
+            <span class="code-chip">{{ c.participant_code }}</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-secondary);">{{ c.session_title }} • via {{ c.method|upper }} • {{ c.checked_in_at }}</div>
+        </div>
+      </div>
+      {% else %}
+      <div style="color:var(--text-secondary);">Waiting for incoming check-ins...</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Security &amp; Validation Blocks</h3>
+      <span class="badge badge-warning">Rejected Attempts</span>
+    </div>
+    <div class="timeline" id="liveRejectionsFeed">
+      {% for r in snapshot.recent_rejections %}
+      <div class="timeline-item">
+        <span class="timeline-dot" style="background:var(--color-warning);"></span>
+        <div style="flex:1;">
+          <div style="display:flex;justify-content:space-between;gap:8px;">
+            <strong style="font-size:12.5px;color:#B45309;">{{ r.action }}</strong>
+            <span style="font-size:11px;color:var(--text-secondary);">{{ r.created_at }}</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-secondary);">{{ r.reason }}</div>
+        </div>
+      </div>
+      {% else %}
+      <div style="color:var(--text-secondary);">No rejected check-in attempts recorded.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/live_monitor.js') }}"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    window.EventSync.startLiveTelemetry({
+      pollIntervalMs: {{ settings.live_poll_interval_ms|int }},
+      staleThresholdMs: {{ settings.stale_threshold_ms|int }},
+      useSse: true
+    });
+  });
+</script>
+{% endblock %}
